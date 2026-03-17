@@ -1,4 +1,5 @@
 package com.arena
+import expo.modules.splashscreen.SplashScreenManager
 import expo.modules.ReactActivityDelegateWrapper
 
 import com.facebook.react.ReactActivity
@@ -7,6 +8,17 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+
+  override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    // Set the theme to AppTheme BEFORE onCreate to support 
+    // coloring the background, if not the OS will display a black screen
+    // and the splash screen won't show the expected background color
+    // setTheme(R.style.AppTheme)
+    // @generated begin expo-splashscreen - expo prebuild (DO NOT MODIFY) sync-f3ff59a738c56c9a6119210cb55f0b613eb8b6af
+    SplashScreenManager.registerOnActivity(this)
+    // @generated end expo-splashscreen
+    super.onCreate(null)
+  }
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule

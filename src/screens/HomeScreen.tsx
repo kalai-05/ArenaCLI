@@ -272,14 +272,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
 const LogoIcon = ({ size = 24 }) => (
   <View style={[styles.logoBox, { width: size + 10, height: size + 10 }]}>
-    <Svg width={size} height={size} viewBox="0 0 85 87" fill="none">
-       {/* Top-Left Bracket (Grey) */}
-       <Path d="M10 10 H60 V35 H35 V60 H10 Z" fill="#CBD5E1" />
-       {/* Bottom-Right Bracket (Blue) */}
-       <Path d="M75 75 H25 V50 H50 V25 H75 Z" fill="#38BDF8" />
-       {/* Purple Accent bit */}
-       <Rect x="30" y="35" width="5" height="25" fill="#A855F7" />
-       {/* Central Gap (Implicit background) */}
+    <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
+       {/* Top-Left Square (Grey) */}
+       <Rect x="10" y="10" width="55" height="55" rx="4" fill="#D1D5DB" />
+       {/* Bottom-Right Square (Cyan) */}
+       <Rect x="35" y="35" width="55" height="55" rx="4" fill="#00E5FF" />
+       {/* Overlap area - Black Square */}
+       <Rect x="35" y="35" width="30" height="30" fill="#000000" />
+       {/* Purple line on the left of overlap */}
+       <Rect x="37" y="38" width="4" height="24" rx="2" fill="#A855F7" />
     </Svg>
   </View>
 );
