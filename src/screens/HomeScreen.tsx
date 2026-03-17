@@ -8,19 +8,23 @@ import { TimelineChart } from '../components/TimelineChart';
 import { LineLengthChart } from '../components/LineLengthChart';
 import { Gauge } from '../components/Gauge';
 import { RunRateCurve } from '../components/RunRateCurve';
+import { WormChart } from '../components/WormChart';
+import { WinProbabilityChart } from '../components/WinProbabilityChart';
 import { Svg, Rect, Path, Circle, Defs, LinearGradient, Stop, G } from 'react-native-svg';
+import { useLiveMatches, useScheduleWithResults, useMatchLineups, useLiveMatchTimeline } from '../hooks/useCricketData';
+import { MatchCardData } from '../services/mappers';
 
 const { width } = Dimensions.get('window');
 
 interface HomeScreenProps {
   onStadiumPress?: () => void;
   onStatsPress?: () => void;
-  onScorecardPress?: () => void;
+  onScorecardPress?: (matchId: string) => void;
   onPlayerPress?: (id: string) => void;
   onSearchPress?: () => void;
   onProfilePress?: () => void;
   onChartSwitch?: (tab: string) => void;
-  onPlayViewPress?: () => void;
+  onPlayViewPress?: (matchId: string) => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ 
@@ -34,7 +38,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onChartSwitch
 }) => {
   const [activeTab, setActiveTab] = useState('Wagon Wheel');
+  const [timelineTab, setTimelineTab] = useState('Past Overs');
   const scrollY = useSharedValue(0);
+
+  // Fetch real data
+  const { matches: liveMatches, loading: liveLoading } = useLiveMatches();
+  const { data: allMatches, loading: allLoading } = useScheduleWithResults();
+
+  // Use the first live match as the hero match, or the first scheduled one
+  const heroMatch: MatchCardData | undefined = liveMatches[0] || (allMatches as any)?.[0];
+
+  // Fetch lineups for the hero match if available
+  const { playingXI } = useMatchLineups(heroMatch?.matchId || '');
+
+  // Fetch live timeline for wagon wheel on home screen
+  const { wagonWheel, pitchMap } = useLiveMatchTimeline(heroMatch?.matchId || '', heroMatch?.status === 'live');
+
+  if (liveLoading && !heroMatch) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ArenaText variant="h3">LOADING ARENA...</ArenaText>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -55,56 +81,90 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onScroll={(e) => { scrollY.value = e.nativeEvent.contentOffset.y; }}
           scrollEventThrottle={16}
         >
-          {/* Main Match Header Card */}
-          <TouchableOpacity activeOpacity={0.9} onPress={onPlayViewPress}>
-            <Animated.View entering={FadeInUp.delay(200)} style={styles.matchCard}>
-              <View style={styles.matchCardBody}>
-                <View style={styles.matchMeta}>
-                  <ArenaText variant="caption" style={{ opacity: 0.5 }}>5th T20i</ArenaText>
+          {heroMatch ? (
+            <TouchableOpacity 
+              activeOpacity={0.9} 
+              onPress={(_event: any) => {
+                if (heroMatch && onPlayViewPress) {
+                  onPlayViewPress(heroMatch.matchId);
+                }
+              }}
+            >
+              <Animated.View entering={FadeInUp.delay(200)} style={styles.matchCard}>
+                <View style={styles.matchCardBody}>
+                  <View style={styles.matchMeta}>
+                    <ArenaText variant="caption" style={{ opacity: 0.5 }}>{heroMatch.tournamentName} • {heroMatch.roundName}</ArenaText>
+                  </View>
+                  
+                  <View style={styles.scoreRow}>
+                    <View style={styles.teamCol}>
+                        <View style={styles.teamHeader}>
+                          <Image source={{ uri: heroMatch.homeTeam.flagUrl }} style={styles.teamFlagMini} />
+                          <ArenaText variant="caption" style={styles.teamCode}>{heroMatch.homeTeam.abbreviation}</ArenaText>
+                        </View>
+                        <ArenaText variant="h1" style={styles.scoreText}>{heroMatch.homeTeam.score || '0/0'}</ArenaText>
+                        <ArenaText variant="caption" style={styles.oversText}>({heroMatch.homeTeam.overs || '0.0'})</ArenaText>
+                        <View style={styles.recentDots}>
+                          {['#22C55E', '#22C55E', '#ef4444'].map((c, i) => (
+                            <View key={i} style={[styles.recentDot, { backgroundColor: c }]} />
+                          ))}
+                        </View>
+                    </View>
+    
+                    <View style={styles.centerCol}>
+                        {heroMatch.status === 'live' && (
+                          <View style={styles.liveBadge}>
+                            <ArenaText variant="caption" style={styles.liveText}>Live</ArenaText>
+                          </View>
+                        )}
+                        {heroMatch.status === 'upcoming' && (
+                          <ArenaText variant="caption" style={{ opacity: 0.5 }}>VS</ArenaText>
+                        )}
+                    </View>
+    
+                    <View style={[styles.teamCol, { alignItems: 'flex-end' }]}>
+                        <View style={[styles.teamHeader, { flexDirection: 'row-reverse' }]}>
+                          <Image source={{ uri: heroMatch.awayTeam.flagUrl }} style={styles.teamFlagMini} />
+                          <ArenaText variant="caption" style={styles.teamCode}>{heroMatch.awayTeam.abbreviation}</ArenaText>
+                        </View>
+                        <ArenaText variant="h1" style={[styles.scoreText, { textAlign: 'right' }]}>{heroMatch.awayTeam.score || '0/0'}</ArenaText>
+                        <ArenaText variant="caption" style={styles.oversText}>({heroMatch.awayTeam.overs || '0.0'})</ArenaText>
+                        <View style={styles.recentDots}>
+                          {['#22C55E', '#ef4444', '#22C55E'].map((c, i) => (
+                            <View key={i} style={[styles.recentDot, { backgroundColor: c }]} />
+                          ))}
+                        </View>
+                    </View>
+                  </View>
                 </View>
-                
-                <View style={styles.scoreRow}>
-                   <View style={styles.teamCol}>
-                      <View style={styles.teamHeader}>
-                         <Image source={{ uri: 'https://flagcdn.com/w160/za.png' }} style={styles.teamFlagMini} />
-                         <ArenaText variant="caption" style={styles.teamCode}>RSA</ArenaText>
-                      </View>
-                      <ArenaText variant="h1" style={styles.scoreText}>201/8</ArenaText>
-                      <ArenaText variant="caption" style={styles.oversText}>(20.0)</ArenaText>
-                      <View style={styles.recentDots}>
-                         {['#ef4444', '#22C55E', '#22C55E', '#22C55E', '#ef4444'].map((c, i) => (
-                           <View key={i} style={[styles.recentDot, { backgroundColor: c }]} />
-                         ))}
-                      </View>
-                   </View>
-  
-                   <View style={styles.centerCol}>
-                      <View style={styles.liveBadge}>
-                         <ArenaText variant="caption" style={styles.liveText}>Live</ArenaText>
-                      </View>
-                   </View>
-  
-                   <View style={[styles.teamCol, { alignItems: 'flex-end' }]}>
-                      <View style={[styles.teamHeader, { flexDirection: 'row-reverse' }]}>
-                         <Image source={{ uri: 'https://flagcdn.com/w160/in.png' }} style={styles.teamFlagMini} />
-                         <ArenaText variant="caption" style={styles.teamCode}>IND</ArenaText>
-                      </View>
-                      <ArenaText variant="h1" style={[styles.scoreText, { textAlign: 'right' }]}>176/3</ArenaText>
-                      <ArenaText variant="caption" style={styles.oversText}>(16.5)</ArenaText>
-                      <View style={styles.recentDots}>
-                         {['#22C55E', '#22C55E', '#ef4444', '#ef4444', '#22C55E'].map((c, i) => (
-                           <View key={i} style={[styles.recentDot, { backgroundColor: c }]} />
-                         ))}
-                      </View>
-                   </View>
+    
+                <View style={styles.statusFooterTray}>
+                    <ArenaText style={styles.statusFooterText}>{heroMatch.resultText || (heroMatch.status === 'upcoming' ? 'Match starts soon' : 'Fetching live updates...')}</ArenaText>
                 </View>
-              </View>
-  
-              <View style={styles.statusFooterTray}>
-                 <ArenaText style={styles.statusFooterText}>India bowl first</ArenaText>
-              </View>
-            </Animated.View>
-          </TouchableOpacity>
+              </Animated.View>
+            </TouchableOpacity>
+          ) : (
+            <View style={[styles.matchCard, { justifyContent: 'center', alignItems: 'center', height: 180 }]}>
+               <ArenaText style={{ opacity: 0.5 }}>No matches scheduled for today</ArenaText>
+            </View>
+          )}
+
+          {/* Lateral scroll for other today's matches */}
+          {allMatches && (allMatches as any).length > 1 && (
+             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10, paddingLeft: 20 }}>
+                {(allMatches as any).slice(1).map((m: MatchCardData, i: number) => (
+                  <TouchableOpacity key={i} style={styles.sideMatchCard}>
+                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Image source={{ uri: m.homeTeam.flagUrl }} style={{ width: 16, height: 12, borderRadius: 2 }} />
+                        <ArenaText variant="caption">{m.homeTeam.abbreviation}</ArenaText>
+                        <ArenaText variant="caption" style={{ opacity: 0.3 }}>vs</ArenaText>
+                        <ArenaText variant="caption">{m.awayTeam.abbreviation}</ArenaText>
+                        <Image source={{ uri: m.awayTeam.flagUrl }} style={{ width: 16, height: 12, borderRadius: 2 }} />
+                     </View>
+                  </TouchableOpacity>
+                ))}
+             </ScrollView>
+          )}
 
           {/* God's Eye View Section */}
           <Animated.View entering={FadeInDown.delay(400).duration(800).springify()} style={styles.sectionHeader}>
@@ -112,9 +172,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </Animated.View>
 
           <View style={styles.weatherRow}>
-             <WeatherChip icon="☀️" label="20°C" />
-             <WeatherChip icon="💧" label="63%" />
-             <WeatherChip icon="☁️" label="9%" />
+             <WeatherChip icon="☀️" label={heroMatch?.temperature || '20°C'} />
+             <WeatherChip icon="💧" label={`${heroMatch?.humidity || 63}%`} />
+             <WeatherChip icon="💨" label={heroMatch?.windSpeed || '12 km/h'} />
           </View>
 
           {/* Chart Section with Tabs */}
@@ -126,7 +186,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                          <View style={styles.shotBadge}><ArenaText variant="caption">Off-Stump</ArenaText></View>
                          <View style={[styles.shotBadge, { borderColor: '#A855F7' }]}><ArenaText variant="caption">Slot</ArenaText></View>
                       </View>
-                      <AdvancedWagonWheel />
+                      <AdvancedWagonWheel shots={wagonWheel} />
 
                       {/* Distance Labels */}
                       <ArenaText style={[styles.distanceLabel, { top: '35%', left: '40%' }]}>76m</ArenaText>
@@ -135,33 +195,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       <ArenaText style={[styles.distanceLabel, { bottom: '20%', right: '35%' }]}>78m</ArenaText>
                     </View>
                   )}
-                  {activeTab === 'Line/Length' && <LineLengthChart />}
+                  {activeTab === 'Line/Length' && (
+                    <View>
+                       <LineLengthChart points={pitchMap} />
+                       <View style={styles.pitchMetaRow}>
+                          <ArenaText variant="caption" style={{ opacity: 0.6 }}>Soil: <ArenaText variant="caption" style={{ color: 'white' }}>{heroMatch?.pitchSoil || 'Red'}</ArenaText></ArenaText>
+                          <ArenaText variant="caption" style={{ opacity: 0.6 }}>Grass: <ArenaText variant="caption" style={{ color: 'white' }}>{heroMatch?.pitchGrass || '4mm'}</ArenaText></ArenaText>
+                       </View>
+                    </View>
+                  )}
                   {activeTab === 'Playing XI' && (
                     <View style={styles.squadContainer}>
-                       <View style={styles.squadColumn}>
-                          <View style={styles.squadHeader}>
-                             <ArenaText style={{ fontSize: 16 }}>🇮🇳</ArenaText>
-                             <ArenaText variant="bodyBold">India</ArenaText>
-                          </View>
-                          {['Sanju Samson', 'Abhishek Sharma', 'Tilak Varma'].map((p, i) => (
-                            <View key={i} style={styles.squadPlayer}>
-                               <ArenaText variant="caption" style={{ opacity: 0.6, marginRight: 8 }}>🏏</ArenaText>
-                               <ArenaText variant="caption">{p}</ArenaText>
-                            </View>
-                          ))}
-                       </View>
-                       <View style={styles.squadColumn}>
-                          <View style={styles.squadHeader}>
-                             <ArenaText style={{ fontSize: 16 }}>🇿🇦</ArenaText>
-                             <ArenaText variant="bodyBold">South Africa</ArenaText>
-                          </View>
-                          {['Quinton de Kock', 'Reeza Hendricks', 'David Miller'].map((p, i) => (
-                            <View key={i} style={styles.squadPlayer}>
-                               <ArenaText variant="caption" style={{ opacity: 0.6, marginRight: 8 }}>🏏</ArenaText>
-                               <ArenaText variant="caption">{p}</ArenaText>
-                            </View>
-                          ))}
-                       </View>
+                       {playingXI.length > 0 ? (
+                         playingXI.map((team, idx) => (
+                           <View key={idx} style={styles.squadColumn}>
+                              <View style={styles.squadHeader}>
+                                 <ArenaText variant="bodyBold">{team.name}</ArenaText>
+                              </View>
+                              {team.players.slice(0, 11).map((p, i) => (
+                                <TouchableOpacity key={i} style={styles.squadPlayer} onPress={() => onPlayerPress?.(p.id)}>
+                                   <ArenaText variant="caption" style={{ opacity: 0.6, marginRight: 8 }}>{p.captain ? '🏆' : '🏏'}</ArenaText>
+                                   <ArenaText variant="caption" numberOfLines={1}>{p.name}</ArenaText>
+                                </TouchableOpacity>
+                              ))}
+                           </View>
+                         ))
+                       ) : (
+                         <View style={{ flex: 1, alignItems: 'center', padding: 20 }}>
+                            <ArenaText style={{ opacity: 0.5 }}>Lineups not announced yet</ArenaText>
+                         </View>
+                       )}
                     </View>
                   )}
                </View>
@@ -180,7 +243,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                <TouchableOpacity style={styles.stadiumBtn} onPress={onStadiumPress}>
                   <View style={styles.stadiumLeft}>
-                     <ArenaText variant="caption">🏟️ Narendra Modi Stadium</ArenaText>
+                     <ArenaText variant="caption">🏟️ {heroMatch?.venue || 'Stadium'}</ArenaText>
                   </View>
                   <ArenaText variant="caption" style={{ color: Theme.colors.secondary }}>Pitch Report</ArenaText>
                </TouchableOpacity>
@@ -189,15 +252,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {/* Timeline Card */}
             <View style={styles.timelineHeader}>
               <ArenaText variant="accent" style={{ fontSize: 18 }}>Timeline</ArenaText>
+              <View style={styles.miniTabs}>
+                <TouchableOpacity onPress={() => setTimelineTab('Past Overs')} style={[styles.miniTab, timelineTab === 'Past Overs' && styles.miniTabActive]}>
+                   <ArenaText style={[styles.miniTabText, timelineTab === 'Past Overs' && styles.miniTabTextActive]}>Past Overs</ArenaText>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setTimelineTab('Worm')} style={[styles.miniTab, timelineTab === 'Worm' && styles.miniTabActive]}>
+                   <ArenaText style={[styles.miniTabText, timelineTab === 'Worm' && styles.miniTabTextActive]}>Worm</ArenaText>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setTimelineTab('Winziz')} style={[styles.miniTab, timelineTab === 'Winziz' && styles.miniTabActive]}>
+                   <ArenaText style={[styles.miniTabText, timelineTab === 'Winziz' && styles.miniTabTextActive]}>Winziz</ArenaText>
+                </TouchableOpacity>
+              </View>
             </View>
             
             <View style={styles.timelineCard}>
-               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <ArenaText variant="caption">Over: <ArenaText variant="bodyBold">16.5</ArenaText>/20</ArenaText>
-               </View>
-               
-               {/* Timeline Chart View */}
-               <TimelineChart />
+               {timelineTab === 'Past Overs' && (
+                 <View>
+                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+                      <ArenaText variant="caption">Over: <ArenaText variant="bodyBold">16.5</ArenaText>/20</ArenaText>
+                   </View>
+                   <TimelineChart />
+                 </View>
+               )}
+               {timelineTab === 'Worm' && <WormChart />}
+               {timelineTab === 'Winziz' && <WinProbabilityChart />}
             </View>
 
             {/* Player Section */}
@@ -230,7 +308,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               />
             </View>
 
-            <TouchableOpacity style={styles.viewScorecard} onPress={onScorecardPress}>
+            <TouchableOpacity 
+              style={styles.viewScorecard} 
+              onPress={() => { if (heroMatch) onScorecardPress?.(heroMatch.matchId); }}
+            >
                <ArenaText variant="caption" style={styles.linkText}>See Full Scorecard</ArenaText>
             </TouchableOpacity>
         </ScrollView>
@@ -251,8 +332,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             />
           </Svg>
           
-          <TouchableOpacity style={styles.centerFab} activeOpacity={0.8} onPress={onPlayViewPress}>
-             <View style={styles.fabOuterRing}>
+          <TouchableOpacity 
+        style={styles.centerFab} 
+        onPress={() => { onPlayViewPress?.(heroMatch?.matchId || ''); }}
+      >
+       <View style={styles.fabOuterRing}>
                <LogoIcon size={30} />
              </View>
           </TouchableOpacity>
@@ -261,7 +345,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <NavButton icon="home" active onPress={() => {}} />
             <NavButton icon="search" onPress={onSearchPress} />
             <View style={{ width: 60 }} />
-            <NavButton icon="stats" onPress={onStatsPress} />
+            <NavButton icon="stats" onPress={() => heroMatch && onScorecardPress?.(heroMatch.matchId)} />
             <NavButton icon="user" onPress={onProfilePress} />
           </View>
         </View>
@@ -410,16 +494,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: Theme.spacing.md,
   },
   matchCard: {
-    backgroundColor: '#0d1117',
+    backgroundColor: Theme.colors.surfaceLight,
+    marginHorizontal: 20,
     borderRadius: 24,
-    marginTop: Theme.spacing.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+  },
+  sideMatchCard: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   matchCardBody: {
     padding: Theme.spacing.md,
-    backgroundColor: '#161b22',
   },
   matchMeta: {
     alignItems: 'center',
@@ -494,6 +586,12 @@ const styles = StyleSheet.create({
      fontSize: 24,
      textTransform: 'none',
      color: Theme.colors.secondary,
+  },
+  pitchMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 20,
+    marginTop: 10,
   },
   chartContainer: {
     width: '100%',
@@ -593,6 +691,32 @@ const styles = StyleSheet.create({
   timelineHeader: {
     marginTop: Theme.spacing.xl,
     marginBottom: Theme.spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  miniTabs: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
+    padding: 2,
+    gap: 4,
+  },
+  miniTab: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  miniTabActive: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  miniTabText: {
+    fontSize: 10,
+    color: Theme.colors.textMuted,
+  },
+  miniTabTextActive: {
+    color: 'white',
+    fontWeight: 'bold',
   },
   playersList: {
     gap: 20,

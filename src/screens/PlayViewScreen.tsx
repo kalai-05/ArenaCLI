@@ -24,13 +24,20 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedG = Animated.createAnimatedComponent(G);
 
+import { useLiveMatchTimeline } from '../hooks/useCricketData';
+
 interface PlayViewScreenProps {
+  matchId: string;
   onBack: () => void;
   onBallPress?: () => void;
 }
 
-export const PlayViewScreen: React.FC<PlayViewScreenProps> = ({ onBack, onBallPress }) => {
+export const PlayViewScreen: React.FC<PlayViewScreenProps> = ({ matchId, onBack, onBallPress }) => {
   const [activeTab, setActiveTab] = React.useState<'ARENA' | 'WAGON' | 'STATS'>('ARENA');
+  
+  // Real-time polling hook
+  const { timeline, matchCard, wagonWheel } = useLiveMatchTimeline(matchId, true);
+
   const pulse = useSharedValue(1);
   const ballPos = useSharedValue(0); 
   const ballOpacity = useSharedValue(0);

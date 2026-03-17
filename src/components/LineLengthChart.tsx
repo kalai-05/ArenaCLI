@@ -4,6 +4,8 @@ import Svg, { Rect, Circle, G, Text as SvgText, Defs, LinearGradient, Stop } fro
 import { Theme } from '../theme/theme';
 import { ArenaText } from './ArenaText';
 
+import { PitchMapPoint } from '../services/mappers';
+
 const { width } = Dimensions.get('window');
 const CHART_SIZE = width - 80;
 
@@ -21,14 +23,25 @@ const IMPACT_COLORS = {
   six: '#EC4899',
 };
 
-export const LineLengthChart = () => {
-  const impacts: BallImpact[] = [
-    { x: 40, y: 120, type: 'six' },
-    { x: 30, y: 80, type: 'four' },
-    { x: 70, y: 95, type: 'runs' },
-    { x: 50, y: 150, type: 'dot' },
-    { x: 60, y: 70, type: 'wicket' },
-  ];
+export const LineLengthChart: React.FC<{ points?: PitchMapPoint[] }> = ({ points = [] }) => {
+  const impacts: BallImpact[] = points.length > 0 
+    ? points.slice(-10).map(p => ({
+        x: p.x,
+        y: p.y,
+        type: p.isWicket ? 'wicket' : p.isBoundary ? (p.runs >= 6 ? 'six' : 'four') : p.runs === 0 ? 'dot' : 'runs'
+      }))
+    : [
+        { x: 40, y: 120, type: 'six' },
+        { x: 30, y: 80, type: 'four' },
+        { x: 70, y: 95, type: 'runs' },
+        { x: 50, y: 150, type: 'dot' },
+        { x: 60, y: 70, type: 'wicket' },
+      ];
+
+  const latestPoint = points[points.length - 1];
+  const swing = latestPoint?.swing || 1.2;
+  const spin = latestPoint?.spin || 4.8;
+  const releaseHeight = latestPoint?.releaseHeight || 2.05;
 
   const zones = [
     { label: 'Full toss', color: 'rgba(82, 180, 245, 0.4)', percent: 16 },
@@ -123,9 +136,23 @@ export const LineLengthChart = () => {
          <LegendItem color={IMPACT_COLORS.four} label="4s" />
          <LegendItem color={IMPACT_COLORS.six} label="6s" />
       </View>
+
+      {/* Advanced Bowling Metrics */}
+      <View style={styles.metricsRow}>
+         <MetricBox label="Release Point" value={`${releaseHeight.toFixed(2)}m`} />
+         <MetricBox label="Swing" value={`${swing.toFixed(1)}°`} />
+         <MetricBox label="Spin" value={`${spin.toFixed(1)}°`} />
+      </View>
     </View>
   );
 };
+
+const MetricBox = ({ label, value }: { label: string, value: string }) => (
+  <View style={styles.metricItem}>
+    <ArenaText variant="caption" style={styles.metricLabel}>{label}</ArenaText>
+    <ArenaText variant="bodyBold" style={styles.metricValue}>{value}</ArenaText>
+  </View>
+);
 
 const LegendItem = ({ color, label }: { color: string, label: string }) => (
   <View style={styles.legendItem}>
@@ -198,5 +225,27 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    width: '100%',
+    marginTop: 20,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderRadius: 16,
+    padding: 16,
+    justifyContent: 'space-between',
+  },
+  metricItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  metricLabel: {
+    fontSize: 9,
+    opacity: 0.5,
+    marginBottom: 4,
+  },
+  metricValue: {
+    fontSize: 16,
+    color: 'white',
   }
 });

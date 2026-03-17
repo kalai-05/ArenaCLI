@@ -167,14 +167,20 @@ const styles = StyleSheet.create({
   wicketBall: {
     backgroundColor: '#EF4444',
     borderColor: '#EF4444',
+    shadowColor: '#EF4444',
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
   },
   fourBall: {
-    backgroundColor: '#3B82F6',
-    borderColor: '#3B82F6',
+    backgroundColor: '#10B981',
+    borderColor: '#10B981',
   },
   sixBall: {
     backgroundColor: '#A855F7',
     borderColor: '#A855F7',
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
   },
   overFooter: {
     paddingTop: 12,

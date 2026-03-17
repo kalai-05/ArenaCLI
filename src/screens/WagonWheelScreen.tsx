@@ -3,10 +3,23 @@ import { View, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, StatusBar
 import { Theme } from '../theme/theme';
 import { ArenaText } from '../components/ArenaText';
 import { AdvancedWagonWheel } from '../components/AdvancedWagonWheel';
+import { useLiveMatchTimeline } from '../hooks/useCricketData';
 
 const { width } = Dimensions.get('window');
 
-export const WagonWheelScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+interface WagonWheelScreenProps {
+  matchId: string;
+  onBack: () => void;
+}
+
+export const WagonWheelScreen: React.FC<WagonWheelScreenProps> = ({ matchId, onBack }) => {
+  const { wagonWheel } = useLiveMatchTimeline(matchId, true);
+  
+  // Use the first batsman in timeline as default for demo
+  const batsmanName = wagonWheel[0]?.batsmanName || 'Batsman';
+  const batsmanRuns = wagonWheel.filter(s => s.batsmanName === batsmanName).reduce((acc, s) => acc + s.runs, 0);
+  const batsmanBalls = wagonWheel.filter(s => s.batsmanName === batsmanName).length;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
@@ -22,21 +35,23 @@ export const WagonWheelScreen: React.FC<{ onBack: () => void }> = ({ onBack }) =
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.selectionSection}>
             <ArenaText variant="caption" style={styles.label}>Select Batsmen</ArenaText>
-            <View style={styles.selector}>
-               <ArenaText>Hardik Pandya</ArenaText>
-               <ArenaText variant="caption">▼</ArenaText>
-            </View>
+            <TouchableOpacity style={styles.selector}>
+               <ArenaText>{batsmanName}</ArenaText>
+               <ArenaText variant="caption" style={{ opacity: 0.5 }}>▼</ArenaText>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.statsCard}>
             <View style={styles.mainStats}>
-               <ArenaText variant="h1" style={styles.scoreText}>57<ArenaText variant="body" style={{ opacity: 0.6 }}> (27)</ArenaText></ArenaText>
-               <ArenaText variant="caption" style={styles.boundaryStats}>3 (4s) - 1 (6s)</ArenaText>
+               <ArenaText variant="h1" style={styles.scoreText}>{batsmanRuns}<ArenaText variant="body" style={{ opacity: 0.6 }}> ({batsmanBalls})</ArenaText></ArenaText>
+               <ArenaText variant="caption" style={styles.boundaryStats}>
+                 {wagonWheel.filter(s => s.batsmanName === batsmanName && s.runs === 4).length} (4s) - {wagonWheel.filter(s => s.batsmanName === batsmanName && s.runs === 6).length} (6s)
+               </ArenaText>
             </View>
           </View>
 
           <View style={styles.chartContainer}>
-            <AdvancedWagonWheel />
+            <AdvancedWagonWheel shots={wagonWheel} />
           </View>
 
           <View style={styles.legend}>

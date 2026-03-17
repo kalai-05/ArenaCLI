@@ -24,28 +24,55 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 const AnimatedG = Animated.createAnimatedComponent(G);
 
-export const AdvancedWagonWheel = () => {
-  const [displayRun, setDisplayRun] = useState('4');
+import { WagonWheelShot } from '../services/mappers';
+
+export const AdvancedWagonWheel: React.FC<{ shots?: WagonWheelShot[] }> = ({ shots = [] }) => {
+  const shotAngle = useSharedValue(225); 
+  const [displayRun, setDisplayRun] = useState('0');
   const ballAnim = useSharedValue(0); 
   const boundaryPulse = useSharedValue(0); 
   const runnerAnim = useSharedValue(0); 
   const popupScale = useSharedValue(0);
   const flashType = useSharedValue('4');
-  const shotAngle = useSharedValue(225); 
+  const [currentMetrics, setCurrentMetrics] = useState({ timing: 73, control: 87 });
 
   const triggerSimulation = () => {
     ballAnim.value = 0;
     boundaryPulse.value = 0;
     popupScale.value = 0;
-    const angles = [45, 135, 225, 315];
-    shotAngle.value = angles[Math.floor(Math.random() * angles.length)];
-    
-    const types: ('1' | '2' | '4' | '6')[] = ['1', '2', '4', '6'];
-    const selected = types[Math.floor(Math.random() * types.length)];
-    flashType.value = selected;
-    runOnJS(setDisplayRun)(selected);
 
-    const runCount = parseInt(selected) || 1;
+    let selectedRun = '1';
+    let angle = 0;
+
+    if (shots.length > 0) {
+      const shot = shots[Math.floor(Math.random() * shots.length)];
+      selectedRun = shot.runs.toString();
+      angle = shot.angle;
+    } else {
+      const angles = [45, 135, 225, 315];
+      angle = angles[Math.floor(Math.random() * angles.length)];
+      const types: ('1' | '2' | '4' | '6')[] = ['1', '2', '4', '6'];
+      selectedRun = types[Math.floor(Math.random() * types.length)];
+    }
+
+    shotAngle.value = angle;
+    flashType.value = selectedRun;
+    runOnJS(setDisplayRun)(selectedRun);
+    
+    if (shots.length > 0) {
+      const activeShot = shots.find(s => s.runs.toString() === selectedRun && s.angle === angle) || shots[0];
+      runOnJS(setCurrentMetrics)({ 
+        timing: Math.round(activeShot.timing || 70), 
+        control: Math.round(activeShot.control || 85) 
+      });
+    } else {
+       runOnJS(setCurrentMetrics)({ 
+         timing: 70 + Math.floor(Math.random() * 25), 
+         control: 80 + Math.floor(Math.random() * 15) 
+       });
+    }
+
+    const runCount = parseInt(selectedRun) || 1;
     runnerAnim.value = withRepeat(withTiming(1, { duration: 600 }), runCount * 2, true);
 
     ballAnim.value = withDelay(500, withTiming(1, { 
@@ -53,7 +80,7 @@ export const AdvancedWagonWheel = () => {
       easing: Easing.out(Easing.quad) 
     }, (finished) => {
       if (finished) {
-        if (selected === '4' || selected === '6') {
+        if (selectedRun === '4' || selectedRun === '6') {
           boundaryPulse.value = withTiming(1, { duration: 1500, easing: Easing.linear });
         }
         
@@ -225,10 +252,10 @@ export const AdvancedWagonWheel = () => {
 
       <View style={styles.metricsOverlay}>
           <View style={styles.pillBadge}>
-              <ArenaText variant="caption" style={{ color: 'white' }}>Timing <ArenaText variant="caption" style={{ color: Theme.colors.secondary, fontWeight: 'bold' }}>73%</ArenaText></ArenaText>
+              <ArenaText variant="caption" style={{ color: 'white' }}>Timing <ArenaText variant="caption" style={{ color: Theme.colors.secondary, fontWeight: 'bold' }}>{currentMetrics.timing}%</ArenaText></ArenaText>
           </View>
           <View style={styles.pillBadge}>
-              <ArenaText variant="caption" style={{ color: 'white' }}>Control <ArenaText variant="caption" style={{ color: Theme.colors.secondary, fontWeight: 'bold' }}>87%</ArenaText></ArenaText>
+              <ArenaText variant="caption" style={{ color: 'white' }}>Control <ArenaText variant="caption" style={{ color: Theme.colors.secondary, fontWeight: 'bold' }}>{currentMetrics.control}%</ArenaText></ArenaText>
           </View>
       </View>
     </View>

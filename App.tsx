@@ -28,8 +28,9 @@ SplashScreen.preventAutoHideAsync();
 type AppState = 'splash' | 'onboarding' | 'signin' | 'signup' | 'follow-teams' | 'follow-players' | 'home' | 'stadium' | 'stats' | 'scorecard' | 'player' | 'search' | 'profile' | 'linelength' | 'playview' | 'wagonwheel' | 'over-details' | 'ball-detail' | 'compare' | 'match-summary';
 
 export default function App() {
-  const [appState, setAppState] = useState<AppState>('splash');
+  const [appState, setAppState] = useState<AppState>('home');
   const [selectedPlayerId, setSelectedPlayerId] = useState('p2');
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [fontsLoaded] = useFonts(FontConfig);
 
   const onLayoutRootView = useCallback(async () => {
@@ -249,14 +250,20 @@ export default function App() {
           <HomeScreen 
             onStadiumPress={() => setAppState('stadium')} 
             onStatsPress={() => setAppState('stats')} 
-            onScorecardPress={() => setAppState('scorecard')}
+            onScorecardPress={(id) => {
+              if (id) setSelectedMatchId(id);
+              setAppState('scorecard');
+            }}
             onPlayerPress={(id) => {
               if (id) setSelectedPlayerId(id);
               setAppState('player');
             }}
             onSearchPress={() => setAppState('search')}
             onProfilePress={() => setAppState('profile')}
-            onPlayViewPress={() => setAppState('playview')}
+            onPlayViewPress={(id) => {
+              if (id) setSelectedMatchId(id);
+              setAppState('playview');
+            }}
             onChartSwitch={(tab) => {
               if (tab === 'Line/Length') setAppState('linelength');
               if (tab === 'Wagon Wheel') setAppState('wagonwheel');
@@ -268,6 +275,7 @@ export default function App() {
         {appState === 'stats' && <StatsDetailScreen title="Average Score" onBack={goToHome} />}
         {appState === 'scorecard' && (
           <ScorecardScreen 
+            matchId={selectedMatchId || ''}
             onBack={goToHome} 
             onPlayerPress={(name) => {
               // Simple mapping for demo
@@ -280,7 +288,7 @@ export default function App() {
         )}
         {appState === 'player' && (
           <PlayerDetailScreen 
-            player={PLAYER_DETAILS[selectedPlayerId] || PLAYER_DETAILS['p2']}
+            playerId={selectedPlayerId} 
             onBack={goToHome} 
             onCompare={() => setAppState('compare')} 
           />
@@ -288,8 +296,19 @@ export default function App() {
         {appState === 'search' && <SearchScreen onBack={goToHome} />}
         {appState === 'profile' && <ProfileScreen onBack={goToHome} onLogout={logout} />}
         {appState === 'linelength' && <LineLengthScreen onBack={goToHome} />}
-        {appState === 'playview' && <PlayViewScreen onBack={goToHome} onBallPress={() => setAppState('ball-detail')} />}
-        {appState === 'wagonwheel' && <WagonWheelScreen onBack={goToHome} />}
+        {appState === 'playview' && (
+          <PlayViewScreen 
+            matchId={selectedMatchId || ''}
+            onBack={goToHome} 
+            onBallPress={() => setAppState('ball-detail')} 
+          />
+        )}
+        {appState === 'wagonwheel' && (
+          <WagonWheelScreen 
+            matchId={selectedMatchId || ''}
+            onBack={goToHome} 
+          />
+        )}
         {appState === 'over-details' && <OverDetailsScreen onBack={goToHome} />}
         {appState === 'ball-detail' && <BallDetailScreen onBack={() => setAppState('playview')} />}
         {appState === 'compare' && <ComparePlayersScreen onBack={() => setAppState('player')} />}
