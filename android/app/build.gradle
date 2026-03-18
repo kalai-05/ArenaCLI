@@ -55,7 +55,8 @@ react {
     //
     // Added by install-expo-modules
     entryFile = file(["node", "-e", "require('expo/scripts/resolveAppEntry')", rootDir.getAbsoluteFile().getParentFile().getAbsolutePath(), "android", "absolute"].execute(null, rootDir).text.trim())
-    cliFile = new File(["node", "--print", "require.resolve('@expo/cli')"].execute(null, rootDir).text.trim())
+    // cliFile = file("../../node_modules/react-native/cli.js")
+    cliFile = new File(rootDir, "../node_modules/expo/bin/cli")
     bundleCommand = "export:embed"
 }
 
@@ -120,5 +121,34 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+// Fix for Gradle 8.13+ strict validation
+tasks.whenTaskAdded { task ->
+    if (task.name == "createBundleReleaseJsAndAssets") {
+        task.dependsOn("generateReactNativeEntryPoint")
+        task.dependsOn("generateAutolinkingPackageList")
+        task.dependsOn("generateAutolinkingNewArchitectureFiles")
+        task.dependsOn("generateReleaseBuildConfig")
+        task.dependsOn("checkReleaseDuplicateClasses")
+        task.dependsOn("mergeReleaseJniLibFolders")
+        task.dependsOn("mergeReleaseNativeLibs")
+        task.dependsOn("buildKotlinToolingMetadata")
+        task.dependsOn("checkReleaseAarMetadata")
+        task.dependsOn("extractReleaseNativeSymbolTables")
+        task.dependsOn("stripReleaseDebugSymbols")
+        task.dependsOn("mergeReleaseNativeDebugMetadata")
+        
+        // Also depend on CMake tasks if they exist
+        def archs = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+        archs.each { arch ->
+            if (tasks.findByName("configureCMakeRelWithDebInfo[${arch}]")) {
+                task.dependsOn("configureCMakeRelWithDebInfo[${arch}]")
+            }
+            if (tasks.findByName("buildCMakeRelWithDebInfo[${arch}]")) {
+                task.dependsOn("buildCMakeRelWithDebInfo[${arch}]")
+            }
+        }
     }
 }
